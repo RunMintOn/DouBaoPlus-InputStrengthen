@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -66,6 +67,7 @@ class DoubaoSnapshot:
     window_visible: bool
     text: str
     rect: Rect | None
+    window_hwnd: int = 0
 
 
 @dataclass(slots=True)
@@ -94,16 +96,17 @@ class DoubaoReader:
 
     def read_snapshot(self) -> DoubaoSnapshot:
         if not self.available:
-            return DoubaoSnapshot(False, False, "", None)
+            return DoubaoSnapshot(False, False, "", None, 0)
 
         window = self._resolve_target_window()
         if window is None:
-            return DoubaoSnapshot(False, False, "", None)
+            return DoubaoSnapshot(False, False, "", None, 0)
 
         rect = self._extract_rect(window)
         visible = bool(rect and rect.width > 50 and rect.height > 30)
         text = self._extract_best_text(window)
-        return DoubaoSnapshot(True, visible, text, rect)
+        hwnd = self._extract_hwnd(window)
+        return DoubaoSnapshot(True, visible, text, rect, hwnd)
 
     def _resolve_target_window(self):
         assert auto is not None
@@ -177,20 +180,38 @@ class DoubaoReader:
         except Exception:
             return None
 
+    @staticmethod
+    def _extract_hwnd(window) -> int:
+        try:
+            raw = getattr(window, "NativeWindowHandle", 0)
+            return int(raw or 0)
+        except Exception:
+            return 0
+
     def _extract_best_text(self, window) -> str:
         assert auto is not None
 
-        best = ""
+        best_text = ""
+        best_score = -1
         for control in self._iter_controls(window, max_depth=4, max_nodes=300):
             text = self._read_control_text(control)
             if not text:
                 continue
             normalized = " ".join(text.split())
-            if len(normalized) <= len(best):
+            if self._contains_asr_url(normalized):
                 continue
-            best = normalized
+            control_type = self._safe_control_type(control)
+            score = len(normalized)
+            if control_type == auto.ControlType.TextControl:
+                score += 1000
+            elif control_type == auto.ControlType.DocumentControl:
+                score += 200
+            if score <= best_score:
+                continue
+            best_score = score
+            best_text = normalized
 
-        return best
+        return self._strip_trailing_button_cluster(best_text)
 
     def _evaluate_candidate(self, control) -> _CandidateEvaluation | None:
         assert auto is not None
@@ -305,6 +326,8 @@ class DoubaoReader:
         if low in _LABELS_TO_IGNORE:
             return ""
         if len(text) < 4:
+            return ""
+        if self._contains_asr_url(text):
             return ""
 
         return text
@@ -422,6 +445,33 @@ class DoubaoReader:
             if stripped == button or low == button:
                 return False
         return True
+
+    @staticmethod
+    def _strip_trailing_button_cluster(text: str) -> str:
+        """Remove trailing UI button labels like '清空 复制 插入' from transcript text."""
+        original = (text or "").strip()
+        if not original:
+            return ""
+
+        sep = r"[\s,，。.!！?？:：;；\-\u3000()（）\[\]【】]*"
+        label_union = "|".join(re.escape(item) for item in _BUTTON_LABELS)
+        tail_label = re.compile(rf"{sep}({label_union})$")
+
+        working = original
+        labels: list[str] = []
+        while True:
+            match = tail_label.search(working)
+            if not match:
+                break
+            labels.append(match.group(1).lower())
+            working = working[: match.start()]
+
+        # To reduce false positives, only remove if there are at least two button labels.
+        if len(labels) < 2:
+            return original
+
+        cleaned = working.rstrip(" \t\r\n,，。.!！?？:：;；-")
+        return cleaned or original
 
     def _log_top_candidates(self, candidates: list[_CandidateEvaluation]) -> None:
         if not candidates:

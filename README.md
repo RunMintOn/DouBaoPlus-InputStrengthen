@@ -5,15 +5,16 @@ DoubaoPlus is a desktop helper that enhances Doubao speech input with a second-p
 ## What it does
 
 - Reads transcript text from the Doubao voice panel via UI Automation.
-- Waits until text becomes stable.
-- Triggers optimization only when keyword is detected at the end (default: `括号优化`).
+- Hotkey trigger by default: `Shift+Enter` (does not hijack plain Enter).
+- Optional keyword trigger mode (default keyword: `括号优化`) with near-tail fallback.
+- Waits for short silence before keyword evaluation (default: 700ms).
 - Shows **only optimized text** in a docked preview window.
-- Supports one-click copy.
+- After model returns, supports `Enter` to inject optimized text back to the target input.
+- Supports one-click copy and clipboard fallback when injection fails.
 
 ## What it does not do (v1)
 
-- No auto-insert into target input box.
-- No Enter key hijack.
+- No automatic second Enter send (it only pastes text, does not auto-send message).
 - No original-text mirror mode.
 
 ## Setup (Windows)
@@ -41,11 +42,20 @@ python main.py
 5. Open `Settings` in the app and configure:
 - API Base URL (OpenAI-compatible)
 - API Key
-- Model
+- Fetch Models (recommended for relay providers) or input Model manually
 - Timeout
+- Enable hotkey trigger + hotkey string
+- Enable keyword trigger
 - Trigger keyword
+- Silence trigger (advanced)
+- Keyword tail window (advanced)
 - Reader poll interval (advanced)
 - Debug window detection (advanced)
+- Auto close Doubao overlay after inject
+- Allow global ESC fallback (unsafe, advanced)
+- System Prompt (advanced, customizable)
+- Request logs (phase + latency + message)
+- Debug Request panel for manual send/receive verification
 
 ## Development checks
 
@@ -71,9 +81,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\dev_check.ps1 -SkipTests
 
 1. Focus an input box and open Doubao voice input.
 2. Speak your content.
-3. End with the trigger keyword, e.g. `括号优化`.
+3. Trigger optimization:
+   - Press `Shift+Enter` (default), or
+   - Enable keyword trigger and end with keyword (e.g. `括号优化`).
 4. DoubaoPlus calls LLM and updates the right-side preview.
-5. Click `Copy` and paste where needed.
+5. Press `Enter` to inject optimized text back to your input box, or click `Copy`.
 
 ## Troubleshooting
 

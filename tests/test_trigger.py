@@ -1,4 +1,4 @@
-from src.doubaoplus.trigger import detect_trigger
+from src.doubaoplus.trigger import detect_trigger, detect_trigger_with_tail_window
 
 
 def test_trigger_detected_at_end() -> None:
@@ -9,6 +9,12 @@ def test_trigger_detected_at_end() -> None:
 
 def test_trigger_detected_with_trailing_punctuation() -> None:
     result = detect_trigger("请帮我整理这段话，括号优化。", "括号优化")
+    assert result.triggered is True
+    assert result.cleaned_text == "请帮我整理这段话"
+
+
+def test_trigger_detected_with_quotes_and_ellipsis() -> None:
+    result = detect_trigger("请帮我整理这段话，括号优化……”", "括号优化")
     assert result.triggered is True
     assert result.cleaned_text == "请帮我整理这段话"
 
@@ -29,3 +35,16 @@ def test_trigger_not_detected_when_keyword_empty() -> None:
     result = detect_trigger(raw, " ")
     assert result.triggered is False
     assert result.cleaned_text == raw
+
+
+def test_trigger_detected_in_near_tail_window() -> None:
+    raw = "回家之后整理一下文档，括号优化@@"
+    result = detect_trigger_with_tail_window(raw, "括号优化", tail_window_chars=20)
+    assert result.triggered is True
+    assert result.cleaned_text == "回家之后整理一下文档"
+
+
+def test_trigger_not_detected_when_keyword_followed_by_words() -> None:
+    raw = "回家之后整理一下文档，括号优化然后发给你"
+    result = detect_trigger_with_tail_window(raw, "括号优化", tail_window_chars=30)
+    assert result.triggered is False

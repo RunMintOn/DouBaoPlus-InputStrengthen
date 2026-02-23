@@ -122,3 +122,57 @@ def test_non_panel_candidate_keeps_low_score(monkeypatch) -> None:
     assert evaluation is not None
     assert evaluation.score < 10
     assert evaluation.has_asr_url is False
+
+
+def test_extract_best_text_prefers_text_over_asr_document(monkeypatch) -> None:
+    monkeypatch.setattr(reader_mod, "auto", _FakeAuto)
+    reader = reader_mod.DoubaoReader(debug=False)
+
+    panel = _FakeControl(
+        name="",
+        control_type=_ControlType.PaneControl,
+        rect=_Rect(1287, 1203, 1893, 1314),
+        pid=4321,
+        children=[
+            _FakeControl(
+                "chrome://doubao-global-asr/home?enter_from=shortcut&viewId=313",
+                _ControlType.DocumentControl,
+                _Rect(1300, 1210, 1880, 1230),
+                pid=4321,
+            ),
+            _FakeControl(
+                "明天下午两点高铁回家，回去后整理一下。",
+                _ControlType.TextControl,
+                _Rect(1320, 1235, 1840, 1260),
+                pid=4321,
+            ),
+        ],
+    )
+
+    text = reader._extract_best_text(panel)
+    assert "明天下午两点高铁回家" in text
+    assert "doubao-global-asr" not in text
+
+
+def test_extract_best_text_strips_trailing_button_labels(monkeypatch) -> None:
+    monkeypatch.setattr(reader_mod, "auto", _FakeAuto)
+    reader = reader_mod.DoubaoReader(debug=False)
+
+    panel = _FakeControl(
+        name="",
+        control_type=_ControlType.PaneControl,
+        rect=_Rect(1200, 1100, 2250, 1320),
+        pid=4321,
+        children=[
+            _FakeControl(
+                "这是一段完整的语音输入内容，最后不应该带按钮词 清空 复制 插入",
+                _ControlType.TextControl,
+                _Rect(1320, 1235, 1840, 1260),
+                pid=4321,
+            ),
+        ],
+    )
+
+    text = reader._extract_best_text(panel)
+    assert text.endswith("最后不应该带按钮词")
+    assert "清空 复制 插入" not in text

@@ -46,8 +46,8 @@ class DoubaoPlusApp:
         ttk.Label(
             frame,
             text=(
-                "Flow: Doubao speech -> say trigger keyword -> LLM optimize -> "
-                "preview only optimized result"
+                "Flow: Doubao speech -> trigger optimize (Shift+Enter/keyword) -> "
+                "model result -> press Enter to inject back"
             ),
             wraplength=520,
         ).pack(anchor="w", pady=(6, 8))
@@ -64,14 +64,12 @@ class DoubaoPlusApp:
         ttk.Button(btn_row, text="Start", command=self._controller.start).pack(side=tk.LEFT)
         ttk.Button(btn_row, text="Stop", command=self._controller.stop).pack(side=tk.LEFT, padx=8)
         ttk.Button(btn_row, text="Settings", command=self._open_settings).pack(side=tk.LEFT)
-        ttk.Button(btn_row, text="Show Preview", command=self._controller.show_preview).pack(side=tk.LEFT, padx=8)
-        ttk.Button(btn_row, text="Hide Preview", command=self._controller.hide_preview).pack(side=tk.LEFT)
 
         tips = ttk.Label(
             frame,
             text=(
-                "Tip: default trigger keyword is '括号优化'. "
-                "You can change API and keyword in Settings."
+                "Tip: preview appears only after trigger. "
+                "After model returns, press Enter to inject result."
             ),
             foreground="#505050",
             wraplength=520,
@@ -84,6 +82,14 @@ class DoubaoPlusApp:
             settings=self._controller.current_settings(),
             on_save=self._save_settings,
             on_test=self._test_settings,
+            on_fetch_models=self._fetch_models,
+            on_get_logs=self._controller.get_request_logs,
+            on_clear_logs=self._controller.clear_request_logs,
+            on_get_last_inject_detail=self._controller.get_last_inject_detail,
+            on_get_locked_target_summary=self._controller.get_locked_target_summary,
+            on_get_session_logs=self._controller.get_session_logs,
+            on_clear_session_logs=self._controller.clear_session_logs,
+            on_debug_send_once=self._controller.debug_send_once,
         )
 
     def _save_settings(self, settings: AppSettings) -> None:
@@ -93,6 +99,9 @@ class DoubaoPlusApp:
 
     def _test_settings(self, settings: AppSettings) -> tuple[bool, str]:
         return self._controller.test_settings(settings)
+
+    def _fetch_models(self, settings: AppSettings) -> tuple[bool, list[str] | str]:
+        return self._controller.fetch_models(settings)
 
     def _set_status(self, text: str) -> None:
         self._status_var.set(text)
